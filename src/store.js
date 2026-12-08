@@ -40,6 +40,23 @@ class Store extends EventEmitter {
         });
       }
     } catch { /* primeira execução ou arquivo ilegível: começa vazio */ }
+    this._reconcileImages();
+  }
+
+  /**
+   * Mantém history.json e images/ coerentes: tira da lista imagens cujo PNG sumiu (a janela mostraria um
+   * quadro quebrado e colar falharia) e apaga PNGs órfãos (sobras de uma queda antes de salvar o histórico).
+   */
+  _reconcileImages() {
+    let files;
+    try { files = new Set(fs.readdirSync(this.imgDir)); } catch { return; }
+    this.items = this.items.filter((i) => i.kind !== 'image' || files.has(i.file));
+    const wanted = new Set(this.items.filter((i) => i.kind === 'image').map((i) => i.file));
+    for (const name of files) {
+      if (/^[a-f0-9]{40}\.png$/.test(name) && !wanted.has(name)) {
+        try { fs.rmSync(path.join(this.imgDir, name), { force: true }); } catch { /* melhor esforço */ }
+      }
+    }
   }
 
   _scheduleSave() {

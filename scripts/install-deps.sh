@@ -17,10 +17,20 @@ SUDO=""
 # libglib2.0-bin : gsettings, gdbus, gnome-extensions (atalho e extensão no GNOME/Zorin)
 # python3        : usado pelos scripts de configuração do GNOME
 # curl git       : baixar o nvm e dependências
+# libnss3 libgbm1 libxss1 libasound2*: bibliotecas do Electron (ausentes em instalações mínimas)
 PKGS=(xdotool wl-clipboard libglib2.0-bin python3 curl git)
 
 $SUDO apt-get update
 $SUDO apt-get install -y "${PKGS[@]}"
+
+# Bibliotecas que o binário do Electron carrega. Já vêm em desktops completos, mas faltam em instalações
+# mínimas (o app aborta ao abrir). O pacote de áudio mudou de nome: libasound2t64 (Ubuntu 24.04+/Debian 13) ou libasound2.
+ELECTRON_LIBS=(libnss3 libgbm1 libxss1)
+for pkg in libasound2t64 libasound2; do
+  if apt-cache show "$pkg" >/dev/null 2>&1; then ELECTRON_LIBS+=("$pkg"); break; fi
+done
+$SUDO apt-get install -y "${ELECTRON_LIBS[@]}" \
+  || echo "Aviso: não consegui instalar todas as bibliotecas do Electron (${ELECTRON_LIBS[*]}). Se o app não abrir, rode: ldd node_modules/electron/dist/electron | grep 'not found'" >&2
 
 if [ "${1:-}" = "--wayland-extras" ]; then
   # Atenção: o ydotool dos repositórios Ubuntu/Zorin é o 0.1.8 (antigo). Funciona com o ydotoold rodando e acesso ao /dev/uinput

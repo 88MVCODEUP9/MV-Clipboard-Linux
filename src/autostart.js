@@ -21,11 +21,17 @@ function resolveExec({ env = process.env, appRoot }) {
   try { fs.accessSync(link, fs.constants.X_OK); return link; } catch { return path.join(appRoot, 'bin', 'mv-clipboard'); }
 }
 
+/** Ícone do app: o PNG do projeto; se faltar, cai para um ícone do tema (mesma regra de scripts/autostart.sh). */
+function resolveIcon({ appRoot }) {
+  const icon = path.join(appRoot, 'assets', 'icon.png');
+  return fs.existsSync(icon) ? icon : 'edit-paste';
+}
+
 /** Exec com espaços precisa de aspas (especificação .desktop). */
 const quoteExec = (p) => (/\s/.test(p) ? `"${p.replace(/(["`$\\])/g, '\\$1')}"` : p);
 
-function render(template, exec) {
-  return template.split('@EXEC@').join(quoteExec(exec));
+function render(template, exec, icon = 'edit-paste') {
+  return template.split('@EXEC@').join(quoteExec(exec)).split('@ICON@').join(icon);
 }
 
 function isEnabled(env = process.env) {
@@ -45,9 +51,9 @@ function setEnabled(enabled, { env = process.env, appRoot }) {
   const template = fs.readFileSync(path.join(appRoot, 'packaging', 'mv-clipboard.desktop.in'), 'utf8');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, render(template, resolveExec({ env, appRoot })));
+  fs.writeFileSync(tmp, render(template, resolveExec({ env, appRoot }), resolveIcon({ appRoot })));
   fs.renameSync(tmp, file);
   return true;
 }
 
-module.exports = { autostartPath, resolveExec, quoteExec, render, isEnabled, setEnabled };
+module.exports = { autostartPath, resolveExec, resolveIcon, quoteExec, render, isEnabled, setEnabled };

@@ -79,3 +79,24 @@ test('arquivo corrompido não derruba o app', () => {
   fs.writeFileSync(path.join(dir, 'history.json'), '{ isto não é json');
   assert.deepEqual(new Store(dir).list(), []);
 });
+
+test('ao carregar: tira da lista imagens sem arquivo e apaga PNGs órfãos do disco', () => {
+  const dir = tmp();
+  const a = new Store(dir);
+  const keep = a.addImage(PNG(1), { width: 1, height: 1 }).item;
+  const lost = a.addImage(PNG(2), { width: 1, height: 1 }).item;
+  a.addText('texto fica');
+  a.flush();
+
+  fs.rmSync(path.join(dir, 'images', lost.file));                         // PNG que sumiu
+  const orphan = `${'a'.repeat(40)}.png`;
+  fs.writeFileSync(path.join(dir, 'images', orphan), PNG(3));             // PNG sem item (sobra de queda)
+  fs.writeFileSync(path.join(dir, 'images', 'nota-do-usuario.txt'), 'x'); // arquivo estranho: não mexe
+
+  const b = new Store(dir);
+  assert.deepEqual(b.list().map((i) => i.id).sort(), [keep.id, ...b.list().filter((i) => i.kind === 'text').map((i) => i.id)].sort());
+  assert.equal(b.get(lost.id), null);
+  assert.ok(fs.existsSync(path.join(dir, 'images', keep.file)));
+  assert.ok(!fs.existsSync(path.join(dir, 'images', orphan)));
+  assert.ok(fs.existsSync(path.join(dir, 'images', 'nota-do-usuario.txt')));
+});

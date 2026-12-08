@@ -71,3 +71,19 @@ test('o .desktop gerado pelo app é idêntico ao do scripts/autostart.sh', () =>
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.readFileSync(autostart.autostartPath(env), 'utf8'), fromJs);
 });
+
+test('setEnabled(true) preenche o ícone (nenhum @ICON@ sobra) e cai para o tema sem assets/icon.png', () => {
+  const env = envOf(tmp());
+  autostart.setEnabled(true, { env, appRoot: ROOT });
+  const text = fs.readFileSync(autostart.autostartPath(env), 'utf8');
+  assert.ok(text.includes(`Icon=${path.join(ROOT, 'assets', 'icon.png')}\n`));
+  assert.doesNotMatch(text, /@[A-Z]+@/);
+
+  // projeto sem ícone: usa o nome de ícone do tema, em vez de um caminho quebrado
+  const fake = tmp();
+  fs.mkdirSync(path.join(fake, 'packaging'));
+  fs.copyFileSync(path.join(ROOT, 'packaging', 'mv-clipboard.desktop.in'), path.join(fake, 'packaging', 'mv-clipboard.desktop.in'));
+  const env2 = envOf(tmp());
+  autostart.setEnabled(true, { env: env2, appRoot: fake });
+  assert.match(fs.readFileSync(autostart.autostartPath(env2), 'utf8'), /^Icon=edit-paste$/m);
+});

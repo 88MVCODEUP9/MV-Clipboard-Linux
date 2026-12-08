@@ -16,7 +16,7 @@ const tmp = (p = 'mvclip-inst-') => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const BASE_PATH = (() => {
   const dir = tmp('mvclip-tools-');
   for (const name of ['bash', 'sh', 'cat', 'mkdir', 'chmod', 'printf', 'sed', 'grep', 'dirname', 'head', 'env', 'ls', 'rm', 'ln',
-    'date', 'readlink', 'sleep', 'tr', 'cut', 'basename', 'cp', 'touch', 'id', 'pgrep', 'setsid', 'nohup']) {
+    'date', 'readlink', 'sleep', 'tr', 'cut', 'basename', 'cp', 'touch', 'id', 'pgrep', 'setsid', 'nohup', 'install', 'mktemp']) {
     const found = spawnSync('sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim();
     if (found) fs.symlinkSync(found, path.join(dir, name));
   }

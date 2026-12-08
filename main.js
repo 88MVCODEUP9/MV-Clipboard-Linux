@@ -169,7 +169,13 @@ function start() {
         if (!r.ok) { errors.hotkey = r.error; delete clean.hotkey; } else if (r.note) warnings.push(r.note);
       }
 
-      const changed = settings.commit(clean);
+      let changed = {};
+      try {
+        changed = settings.commit(clean);
+      } catch (err) {
+        log('não foi possível gravar config.json:', err.message);
+        errors._ = `não consegui salvar as configurações: ${err.message}`;
+      }
       if ('maxItems' in changed) store.setMaxItems(changed.maxItems);
 
       const full = await fullSettings();
@@ -242,8 +248,15 @@ function registerIpc({ ipcMain, store, popup, getMailbox, getCfg, clipboardRef, 
     const mailbox = getMailbox();
 
     // 1) devolve o item ao clipboard do sistema  2) esconde a janela  3) espera o foco voltar  4) Ctrl+V
-    if (item.kind === 'text') await clipboardRef.current.writeText(item.text);
-    else await clipboardRef.current.writeImage(store.readImage(item));
+    try {
+      if (item.kind === 'text') await clipboardRef.current.writeText(item.text);
+      else await clipboardRef.current.writeImage(store.readImage(item));
+    } catch (err) {
+      // Ex.: o PNG foi apagado do disco. Tira o item quebrado da lista em vez de falhar toda vez.
+      log('não consegui devolver o item ao clipboard:', err.message);
+      if (item.kind === 'image') store.remove(item.id);
+      return false;
+    }
     popup.hide();
     await sleep(cfg.pasteDelayMs);
 

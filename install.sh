@@ -56,7 +56,10 @@ run bash "$ROOT/scripts/install-app.sh"
 
 # 4) GNOME
 is_gnome() {
-  command -v gsettings >/dev/null 2>&1 && gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.settings-daemon.plugins.media-keys'
+  command -v gsettings >/dev/null 2>&1 || return 1
+  # Captura antes de filtrar: com pipefail, `list-schemas | grep -q` pode falhar ao acaso (SIGPIPE).
+  local schemas; schemas="$(gsettings list-schemas 2>/dev/null || true)"
+  grep -qx 'org.gnome.settings-daemon.plugins.media-keys' <<<"$schemas"
 }
 if [ "$SKIP_GNOME" = 1 ]; then
   say "4/5 GNOME: pulado (--skip-gnome)"
@@ -79,6 +82,14 @@ else
   if [ "$DRY" = 1 ]; then
     echo "[dry-run] setsid nohup $HOME/.local/bin/mv-clipboard > $LOG &"
   else
+    # Reinstalação com o app aberto: encerra o antigo (senão a instância única faz o novo sair e a versão nova não carrega).
+    # Só envia "quit" se o app estiver vivo; um "quit" sobrando na caixa de entrada fecharia o app recém-iniciado.
+    ALIVE="${XDG_RUNTIME_DIR:-/tmp}/mv-clipboard/app.alive"
+    if [ -f "$ALIVE" ] && [ $(( $(date +%s) - $(stat -c %Y "$ALIVE" 2>/dev/null || echo 0) )) -lt 15 ]; then
+      echo "O MV Clipboard já está em execução: reiniciando para carregar esta versão."
+      "$HOME/.local/bin/mv-clipboard-ctl" quit || true
+      for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$ALIVE" ] || break; sleep 0.5; done
+    fi
     mkdir -p "$(dirname "$LOG")"
     setsid nohup "$HOME/.local/bin/mv-clipboard" >"$LOG" 2>&1 </dev/null &
   fi

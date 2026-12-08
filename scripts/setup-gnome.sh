@@ -25,7 +25,8 @@ command -v gsettings >/dev/null 2>&1 || { echo "gsettings não encontrado: este 
 command -v python3 >/dev/null 2>&1 || { echo "python3 é necessário." >&2; exit 1; }
 
 # Zorin Lite (Xfce), KDE etc. não têm os esquemas do GNOME: avisa em vez de quebrar no meio.
-if ! gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.settings-daemon.plugins.media-keys'; then
+SCHEMAS="$(gsettings list-schemas 2>/dev/null || true)"   # captura antes de filtrar (pipefail + grep -q pode dar SIGPIPE)
+if ! grep -qx 'org.gnome.settings-daemon.plugins.media-keys' <<<"$SCHEMAS"; then
   cat >&2 <<MSG
 Este desktop não tem o esquema de atalhos do GNOME (org.gnome.settings-daemon.plugins.media-keys).
 Registre o atalho Super+V no seu desktop com o comando:
@@ -44,7 +45,10 @@ mkdir -p "$BIN"
 ln -sf "$ROOT/bin/mv-clipboard" "$BIN/mv-clipboard"
 ln -sf "$ROOT/bin/mv-clipboard-ctl" "$BIN/mv-clipboard-ctl"
 
-export CTL="$BIN/mv-clipboard-ctl toggle" BINDING
+# O GNOME executa o comando por um shell: caminho com espaço precisa de aspas.
+CTL_PATH="$BIN/mv-clipboard-ctl"
+case "$CTL_PATH" in *[[:space:]]*) CTL_PATH="'$CTL_PATH'" ;; esac
+export CTL="$CTL_PATH toggle" BINDING
 python3 - <<'PY'
 import ast, os, subprocess
 
@@ -64,6 +68,13 @@ if binding.lower() == '<super>v':
         current = parse_list(gs('get', *key))
         kept = [k for k in current if k.lower() != '<super>v']
         if kept != current:
+            # Guarda o valor original (só na primeira vez) para o desinstalador devolver o Super+V ao GNOME.
+            cfg = os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')
+            backup = os.path.join(cfg, 'mv-clipboard', 'toggle-message-tray.orig')
+            if not os.path.exists(backup):
+                os.makedirs(os.path.dirname(backup), mode=0o700, exist_ok=True)
+                with open(backup, 'w') as f:
+                    f.write(repr(current) + '\n')
             subprocess.check_call(['gsettings', 'set', *key, repr(kept)])
             print(f'Super+V liberado em toggle-message-tray: {current} -> {kept}')
         else:
