@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MV Clipboard
+Comment=Histórico da área de transferência (Super+V)
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+Categories=Utility;
+StartupWMClass=mv-clipboard
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=3
